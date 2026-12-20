@@ -1,0 +1,32 @@
+{
+  "identifier": "com.github.ozzysv.viafence",
+  "name": "ViaFence",
+  "description": "Place via fences along copper, Edge.Cuts or selected user graphics",
+  "runtime": {
+    "type": "python"
+  },
+  "actions": [
+    {
+      "identifier": "place",
+      "name": "ViaFence",
+      "description": "Place via fences along copper, Edge.Cuts or selected user graphics",
+      "entrypoint": "via_fence.py",
+      "scopes": [
+        "pcb"
+      ],
+      "show-button": true,
+      "icons-light": [
+        "via_fense_24.png",
+        "via_fense_32.png",
+        "via_fense_48.png",
+        "via_fense_64.png"
+      ],
+      "icons-dark": [
+        "via_fense_24.png",
+        "via_fense_32.png",
+        "via_fense_48.png",
+        "via_fense_64.png"
+      ]
+    }
+  ]
+}
