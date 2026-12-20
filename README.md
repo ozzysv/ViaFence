@@ -1,392 +1,159 @@
 # ViaFence
 
-![KiCad](https://img.shields.io/badge/KiCad-9.x%20%7C%2010.x-blue)
-![Version](https://img.shields.io/badge/version-1.1.0-green)
+![KiCad](https://img.shields.io/badge/KiCad-10%20%7C%2011%20RC1-blue)
+![Version](https://img.shields.io/badge/version-2.2.6-green)
+![API](https://img.shields.io/badge/API-IPC-blue)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 
-**ViaFence** is a KiCad 9 and KiCad 10 Action Plugin for automatically generating configurable via fences along selected tracks, arcs, and pads.
+**ViaFence** places rows of through vias in KiCad PCB Editor for RF grounding, shielding and return-current control. Select copper, a board edge or a drawing to choose how the fence follows your layout.
 
-It is designed for EMI shielding, RF grounding, and improved return-current control. ViaFence analyzes selected copper geometry as a unified path and supports continuous tracks, segmented traces, arcs, T-junctions, multiple branches, and closed loops. It can also create via rings around selected pads.
+[Download a release](https://github.com/ozzysv/ViaFence/releases) · [Installation](#installation) · [Report an issue](https://github.com/ozzysv/ViaFence/issues)
 
-<img src="doc/test_n1.gif" />   
+## What's new in 2.2.6
 
-<img src="doc/test_n3.gif" /> 
+ViaFence now uses KiCad's **IPC API**. The 2.x series adds two ways to place vias without drawing temporary copper tracks. The plugin chooses the mode automatically and remembers settings separately for each mode.
 
-<img src="doc/test_n2.gif"/>
+| Mode | Select in PCB Editor | Result |
+| --- | --- | --- |
+| [Copper Fence](#copper-fence) | Tracks, copper arcs, pads or footprints | Vias follow the combined copper boundary. |
+| [Edge Fence](#edge-fence) | All or part of the board outline on `Edge.Cuts` | Vias stay on the board side of the selected edges, including around internal cutouts. |
+| [Shape Fence](#shape-fence) | Graphics on `User.Drawings`, `User.Eco1` or `User.Eco2` | Vias follow the drawing itself, an offset path or both sides. |
 
-
-## Release 1.1.0
-
-This release introduces a major rework of the via-placement algorithm and improves how ViaFence handles complex selected copper geometry.
-
-### What's changed
-
-- Reworked the core placement algorithm.
-- Selected tracks and arcs are now analyzed first and combined into continuous paths before any vias are placed.
-- Via spacing is then calculated along the reconstructed path instead of independently on each individual track or arc segment.
-- This significantly improves spacing consistency at segment junctions and track-to-arc transitions.
-- Improved handling of segmented traces, T-junctions, multiple branches, and closed loops.
-- Improved via placement around arcs and complex connected geometry.
-- Reduced dialog width and simplified the user interface.
-- Various code cleanups and stability improvements.
-
-### Placement algorithm
-
-ViaFence now processes selected copper in two main steps:
-
-1. The selected tracks, arcs, and pad geometry are analyzed and combined into continuous copper-boundary paths.
-2. Via positions are calculated along those reconstructed paths using the configured spacing and offset values.
-
-This means that connected PCB elements are no longer treated as isolated segments during normal placement. The plugin first reconstructs the geometry as a continuous route and only then distributes vias along it.
-
-For selected pads, including circular pads, the pad boundary is included in the same geometry-processing approach. The via-center path is generated outside the real copper boundary using the configured **Track to via gap** plus the via radius. This allows vias to follow the pad outline instead of using a simple center-based approximation.
-
-For closed contours, such as the path around a circular pad, ViaFence adjusts the number of vias so they are distributed evenly around the complete perimeter. The algorithm prefers an actual spacing within ±5% of the requested value. If this is not possible with an integer number of evenly distributed vias, the closest available spacing is used so that all gaps, including the closing gap, remain equal. This also ensures that the closing gap between the last and first via is the same as the other gaps around the contour. As a result, via spacing remains much more consistent across segment boundaries, arcs, pad contours, and other connected geometry.
-
----
-
-## Release 1.0.3
-This release improves via placement along connected tracks and arcs and adds more control over aggressive placement behavior.
-
-### What's changed
-
-- Added continuous via placement across connected TRACK and ARC objects.
-- Via spacing is now calculated along the complete continuous path instead of restarting on every individual segment.
-- Improved spacing consistency at track-to-arc and arc-to-track transitions.
-- Added **Enable AA (Aggressive Placement Algorithms)** option.
-- With AA disabled:
-  - vias follow the regular continuous-path spacing;
-  - candidate position shifting is disabled;
-  - automatic gap-fill passes are disabled.
-- With AA enabled:
-  - additional placement attempts and position shifts are allowed;
-  - gap-fill algorithms can insert additional vias where necessary.
-- Added tooltips with descriptions for plugin options.
-- Various placement and UI improvements.
-
-### Notes
-
-`Via spacing track` represents the desired pitch along the via-fence path rather than a global minimum Euclidean distance between all vias.
-
-This approach avoids unwanted interactions between vias belonging to opposite fence rows or nearby geometry while providing more predictable spacing along connected tracks and arcs.
-
----
-
-## Features
-
-- Places via fences along selected PCB tracks and arcs
-- Places via rings around selected pads or pads inside selected footprints
-- Supports KiCad 9 and KiCad 10 through the Python/SWIG API
-- Works with:
-  - straight tracks
-  - arcs
-  - T-junctions
-  - multiple branches
-  - closed loops
-  - selected pads
-- Dual-side or staggered via placement for tracks and arcs
-- Optional corner-via placement outside detected bends
-- Separate via spacing for tracks and pads
-- Selectable target net, usually `GND`
-- Configurable:
-  - via spacing for tracks
-  - via spacing for pads
-  - track/pad-to-via gap
-  - via diameter
-  - drill size
-  - end margin
-  - corner angle threshold
-- Collision checking against:
-  - existing tracks
-  - arcs
-  - vias
-  - newly generated vias
-  - footprint pads
-- Grid-based collision index for better performance on larger boards
-- Groups generated vias as `ViaFence (<net>)`
-- Stores settings in `via_fence_cfg.json`
-- Measurement unit selection: `mm` / `mils`
-- Automatic value conversion when switching units
-- Restores the last dialog position
-- Optional execution statistics
-
----
-
-## Requirements
-
-- KiCad 9.0 or KiCad 10.0
-- Python 3.9 or newer
-- wxPython, included with KiCad's Python environment
-
----
+This release also improves spacing around track-to-pad transitions, handles confirmed zero-length curves on `Edge.Cuts`, and checks the launching KiCad instance before editing the board.
 
 ## Installation
 
-Download the latest release from the **Releases** section.
+The IPC package targets KiCad 10 and 11. The placement code was tested on Windows with **KiCad 10.0.8** and **KiCad 11.0.0-rc1**. For KiCad 9, use the earlier SWIG-based 1.x release.
 
-Do **not** use GitHub's generic **Download ZIP** button, because it may not contain the packaged plugin structure expected by KiCad.
+1. Download the packaged **ViaFence-2.2.6-IPC.zip** asset from [Releases](https://github.com/ozzysv/ViaFence/releases). GitHub's automatic source archives have a different directory layout.
+2. Open **Plugin and Content Manager → Install from File** and select the ZIP without extracting it.
+3. Enable the IPC API in KiCad Preferences and check the configured Python interpreter.
+4. Allow KiCad to install the dependencies, then restart PCB Editor.
 
-Copy the plugin folder from the release archive into your KiCad third-party plugins directory.
+The package lists `kicad-python==0.9.3`, `shapely>=2.0,<3` and, on Windows, `wxPython>=4.2`. If wxPython is unavailable, the dialog uses Tkinter. On Linux, make sure Tkinter is available to the selected Python interpreter.
 
-Typical Windows paths:
+## Quick start
 
-```text
-C:\Users\<User>\Documents\KiCad\9.0\3rdparty\plugins
-C:\Users\<User>\Documents\KiCad\10.0\3rdparty\plugins
-```
+1. Open a board and select objects from **one mode** in the table above.
+2. Click **ViaFence** on the PCB Editor toolbar.
+3. Select the destination net, usually `GND`. Set the pitch, diameter, drill and gap or offset.
+4. Click **OK**. Review the generated vias and any skipped positions.
+5. Press **B** to refill copper zones. Check connectivity and run KiCad's **Design Rules Checker**.
 
-The plugin folder should contain:
+> **Example:** To stitch the PCB perimeter, select the outer `Edge.Cuts` contour and run ViaFence. With a 0.6 mm via and a 0.5 mm edge gap, the via centers follow a path approximately 0.8 mm inside the board. No temporary track or cleanup of outside vias is needed.
 
-```text
-via_fence/
-├── __init__.py
-├── via_fence.py
-├── via_fence_cfg.json
-└── via_fence_icon.png
-```
+## Copper Fence
 
-Then restart KiCad or reload plugins from PCB Editor.
+Select a single trace, a route made of straight segments and arcs, a pad, or a combination of connected copper items. Selecting a footprint includes its pads.
 
----
+ViaFence combines the selected copper first, then distributes vias around the resulting boundary. Spacing continues across segment joins, bends and track-to-pad transitions. The same approach handles T-junctions, branches, independent routes and closed loops. A closed copper loop can produce both an inner and an outer row where space permits.
 
-## Usage
+**Track to via gap** measures the distance from the selected copper boundary to the outer edge of the via annulus. For a pad ring, select the pad alone. To continue the ring along a trace, select the pad and the connected trace together.
 
-1. Open your board in KiCad PCB Editor.
-2. Select one or more tracks/arcs and/or pads.
-3. Run **ViaFence** from the plugin toolbar or from the Action Plugins menu.
-4. Configure the parameters.
-5. Select the target net, usually `GND`.
-6. Press **OK**.
+### Placement examples
 
-The plugin will place vias along the selected geometry and group all generated vias into a KiCad group named:
+![ViaFence copper placement example 1](doc/test_n1.gif)
 
-```text
-ViaFence (<net>)
-```
+![ViaFence copper placement example 2](doc/test_n3.gif)
 
-Example:
+![ViaFence copper placement example 3](doc/test_n2.gif)
 
-```text
-ViaFence (GND)
-```
+## Edge Fence
 
----
+Select the full perimeter, a cutout, or individual lines and arcs on `Edge.Cuts`. ViaFence uses the entire outline to identify board material and places vias only along the selected portions. Around a cutout, the row follows the outside of the opening.
 
-## What Can Be Selected
+- Supported geometry includes lines, arcs, circles, rectangles, polygons and cubic Bézier curves.
+- **Board edge to via gap** is measured from the cut centerline to the via copper edge. Drawing stroke width does not affect the gap.
+- When available, ViaFence reads the minimum copper-to-edge clearance from the saved project. Check unsaved changes manually.
+- A single rectangle is one selectable object. To fence just one side, that side must be a separate segment.
 
-### Tracks and Arcs
+The board outline must form closed, non-touching loops. Endpoints must match exactly. A short selected segment may contain no via position because the pitch is calculated around the complete offset contour.
 
-Select one or more copper tracks/arcs. ViaFence reconstructs the selected copper as a graph and places vias along the resulting paths.
+## Shape Fence
 
-Supported track/arc cases include:
+Draw a guide with the PCB Editor graphics tools, select it and run ViaFence. The original drawing stays on the board. Only these three layers activate Shape Fence.
 
-- single straight segment
-- connected multi-segment routes
-- arcs
-- T-junctions
-- multiple branches
-- closed loops
+| KiCad display name | Internal layer name |
+| --- | --- |
+| User.Drawings | `Dwgs.User` |
+| User.Eco1 | `Eco1.User` |
+| User.Eco2 | `Eco2.User` |
 
-### Pads
+Lines, arcs, circles, rectangles, polygons and cubic Bézier curves are supported. Adjacent elements with matching endpoints on the same layer form a continuous path. Guides on different layers are processed independently.
 
-Select pads directly, or select a footprint if your KiCad build reports its pads as selected.
+| Placement | Open paths | Closed paths |
+| --- | --- | --- |
+| **On contour** | Centers on the guide | Centers on the outline |
+| **Left / Right** | One side of the path | — |
+| **Inside / Outside** | — | One side of the outline |
+| **Both sides** | Two parallel rows | Inner and outer rows |
 
-ViaFence can create via rings around selected pads. Circular pads use a radial ring algorithm. Other common pad shapes use a polygon-outline offset algorithm so that vias follow the real pad outline more accurately.
+**Offset** measures from the graphic centerline to the **via center**. Stroke width is ignored. **On contour** disables Offset. With **Both sides**, an offset of 0.8 mm places the two rows 1.6 mm apart along a straight guide.
 
-Supported pad shapes include common KiCad pad types such as circular, oval, rectangular, rounded-rectangle, trapezoid, chamfered-rectangle, and custom pads where KiCad exposes the effective polygon.
+Open paths start at the leftmost endpoint, or the upper endpoint when both have the same X coordinate. **Reverse direction** swaps the side for Left or Right. When open and closed guides are selected together, the available choices are On contour and Both sides.
 
----
+Use separate, unbranched paths. Crossings, overlaps and T/X junctions on the same graphic layer are unsupported. Unlike Copper Fence, Shape Fence requires a valid board outline so that vias can be checked against the board perimeter and cutouts.
 
-## Parameters
+## Placement settings
 
-| Parameter | Description |
-|---|---|
-| Via spacing track | Distance between regular via positions along selected tracks/arcs |
-| Via spacing pads | Distance between via positions around selected pads |
-| Track to via gap | Minimum gap from the copper edge to the generated via edge |
-| Via diameter | Outer diameter of the generated via |
-| Via drill | Drill size of the generated via |
-| End margin | Distance from the beginning/end of each track path before placing regular vias |
-| Net | Electrical net assigned to generated vias |
-| Units | Dialog units: `mm` or `mils` |
-| Staggered pattern | Places one via per position, alternating left/right along tracks/arcs |
-| Place vias at corners | Adds extra vias outside detected bends when possible |
-| Min corner angle | Minimum bend/deviation angle used to detect corners |
-| Show statistics | Shows a result summary after placement |
+| Setting | Meaning |
+| --- | --- |
+| Via spacing | Target center-to-center pitch measured along the path. |
+| Via diameter | Outside diameter of the via copper. |
+| Via drill | Hole diameter. Must be positive and smaller than the via diameter. |
+| Net | Named board net assigned to generated vias. |
+| Units | Millimeters or mils. Switching units converts the displayed values. |
+| Staggered pattern | Keeps alternate positions on closed paths. On open guides, approximately doubles the pitch while retaining endpoints where possible. |
+| Show statistics | Displays placement and skipped-position counts after generation. |
 
----
+For a first test, try **1.0 mm spacing**, **0.6 mm diameter** and **0.3 mm drill**. Choose the gap or offset for the selected mode. Adapt these values to your stackup, electrical requirements and fabrication limits.
 
-## Track and Arc Placement
+On closed paths, ViaFence chooses an integer number of positions and distributes them evenly around the perimeter, including the closing interval. It prefers a pitch within ±5% of the requested value when possible. Obstacles can leave gaps. Skipping a blocked position does not shift the remaining pattern.
 
-For tracks and arcs, ViaFence places vias on both sides of the selected copper by default.
+## Groups and Undo
 
-The via center offset is calculated from:
+Group names include the mode, destination net and requested spacing. Examples include `ViaFence (GND) 1 mm`, `ViaFence Edge (GND) 1 mm` and `ViaFence Shape (GND) 1 mm`.
 
-```text
-track half-width + via radius + Track to via gap
-```
+Normally, **Undo** removes the entire result in one step. If KiCad requires separate operations for via creation and grouping, ViaFence displays **Compatibility mode**. Use **Undo twice** in that case. If grouping fails and the vias remain ungrouped, ViaFence displays a warning.
 
-When **Staggered pattern** is enabled, the plugin places one via per spacing position and alternates the side. This can be useful when a dense dual-side fence is not needed or when board space is limited.
+## Clearance checks and limitations
 
----
+ViaFence checks candidate positions against nearby tracks, arcs, pads, existing vias and vias created during the current run. Edge Fence and Shape Fence also check the board boundary, internal cutouts and via keepouts returned by IPC.
 
-## Pad Ring Placement
+- Assigning a net does not guarantee that each via connects to copper. Refill zones and inspect the result.
+- ViaFence does not evaluate every custom DRC rule or verify RF performance. Run DRC before fabrication.
+- When the saved edge minimum is unavailable, Edge Fence starts at 0.5 mm and Shape Fence uses a 0.5 mm fallback.
+- Boards with usable Bézier cuts receive an additional 0.01 mm edge margin. If the live board text confirms that all four points of a Bézier coincide, ViaFence can skip it with a warning when the remaining outline is valid. The source object is preserved.
 
-When pads are selected, ViaFence places vias around the selected pad outline.
+## Settings and troubleshooting
 
-For pad rings, the via center offset is calculated from:
+Settings are stored in `~/.viafence/` on Linux and macOS, or `%USERPROFILE%\.viafence` on Windows. KiCad versions running under the same user account share these files.
 
-```text
-pad edge + via radius + Track to via gap
-```
+| File | Contents |
+| --- | --- |
+| `via_fence_cfg.json` | Copper Fence settings |
+| `edge_fence_cfg.json` | Edge Fence settings |
+| `shape_fence_cfg.json` | Shape Fence settings |
+| `last-error.txt` | Most recent plugin error, when available |
 
-`Via spacing pads` controls the spacing around pads independently from the track/arc spacing.
+**The plugin does not appear.** Check that you installed the packaged release ZIP, enabled IPC and allowed Python dependencies to finish installing. Restart PCB Editor.
 
-Pad-ring vias are created before regular track/arc vias. This allows later track/arc candidates to detect the newly created pad-ring vias as obstacles and keep proper clearance.
+**Connection refused or token mismatch.** If multiple KiCad instances are running, close the other instances and launch ViaFence again from the intended PCB Editor. ViaFence stops if it cannot verify the launching session.
 
----
+**No vias or an incomplete row.** Check the selection, spacing, gap, existing vias and nearby copper. For Edge Fence and Shape Fence, also inspect the full board outline for gaps, duplicates or crossings. A problem in an unselected cutout can prevent placement.
 
-## Notes About Corner Vias
+**Reporting a problem.** Include the KiCad build, operating system, ViaFence version, selected objects and layers, placement settings and a minimal example board when possible. Review `last-error.txt` for personal paths before sharing it.
 
-The corner option does not change the main via fence pattern. It only tries to add extra vias outside detected bends.
+## Release history
 
-A corner via may not appear if:
-
-- a regular via is already close to the corner
-- the area near the corner violates clearance rules
-- another via, track, arc, or pad blocks placement
-- the detected bend does not exceed the configured minimum corner angle
-- the spacing is small enough that the difference is visually hard to notice
-
-For a visible corner-via test, use a simple 90° track bend with larger spacing, for example 2–3 mm.
-
----
-
-## T-Junctions and Multiple Branches
-
-ViaFence reconstructs selected copper as a graph. Junction nodes and branch endpoints are used to split the selection into independent paths. This allows the plugin to process shapes such as:
-
-```text
-     |
------+-----
-     |
-```
-
-Each branch is processed separately while still sharing the same generated via group and collision index.
-
----
-
-## Collision Handling
-
-Before placing a via, the plugin checks nearby board objects using a spatial grid index. This avoids scanning the whole board for every candidate via and improves performance on larger boards.
-
-Objects checked include:
-
-- tracks
-- arcs
-- existing vias
-- newly created vias
-- footprint pads
-
-If placement would violate clearance, the candidate via is skipped.
-
----
-
-## Configuration File
-
-The plugin saves the last used settings in:
-
-```text
-via_fence_cfg.json
-```
-
-Example:
-
-```json
-{
-  "spacing_mm": 1.0,
-  "track_spacing_mm": 1.0,
-  "pad_spacing_mm": 1.0,
-  "track_to_via_gap_mm": 0.25,
-  "via_diameter_mm": 0.6,
-  "via_drill_mm": 0.3,
-  "end_margin_mm": 0.5,
-  "staggered": false,
-  "net_name": "GND",
-  "show_stats": false,
-  "place_at_corners": true,
-  "corner_angle_deg": 50.0,
-  "units": "mm",
-  "window_pos_x": 176,
-  "window_pos_y": 216
-}
-```
-
-`spacing_mm` is kept for backward compatibility and represents the track spacing value. `track_spacing_mm` stores the same value explicitly. `pad_spacing_mm` controls spacing around selected pads.
-
----
-
-## Recommended Starting Values
-
-For general GND stitching around signal traces:
-
-```text
-Via spacing track:  0.7–2.0 mm
-Via spacing pads:   0.7–2.0 mm
-Track to via gap:   0.2–0.4 mm
-Via diameter:       0.5–0.7 mm
-Via drill:          0.25–0.35 mm
-End margin:         0.5–1.0 mm
-Net:                GND
-```
-
-For RF/high-speed layouts, choose spacing based on the highest relevant frequency and your PCB stackup rules.
-
----
-
-## Limitations
-
-- The plugin does not automatically verify RF design correctness.
-- Generated vias still need to comply with your manufacturer's DRC and fabrication limits.
-- Very dense layouts may skip many candidate vias due to clearance conflicts.
-- The plugin works on selected tracks/arcs/pads only; it does not automatically detect and process an entire net.
-- Some pad-selection behavior depends on how the current KiCad Python/SWIG build reports selected pads or selected footprints.
-
----
-
-## Troubleshooting
-
-### No vias were placed
-
-Possible causes:
-
-- no tracks, arcs, or pads were selected
-- selected path is too short
-- via spacing is too large
-- clearance rules block placement
-- wrong net was selected
-- selected geometry is not valid track/arc/pad geometry
-- previous generated vias were not removed and now block new candidates
-
-### Corner option seems to make no difference
-
-This is usually normal. Corner vias are additional candidates only. If a normal via is already close to the bend, or if clearance prevents placement, the visual result may look identical.
-
-### Pad ring is incomplete
-
-Possible causes:
-
-- pad area is too close to other copper
-- via spacing is too small for the available area
-- generated vias would collide with existing tracks, arcs, vias, or pads
-- the pad shape is custom and KiCad did not expose a usable polygon outline
-
-### Plugin does not appear in KiCad
-
-Check that the plugin folder contains `__init__.py`, `via_fence.py`, and `via_fence_icon.png`, then restart KiCad or reload plugins from PCB Editor.
-
----
+| Version | Highlights |
+| --- | --- |
+| **2.2.6** | Stable IPC package with Shape Fence, improved graphic recovery and handling of zero-length Edge.Cuts curves. |
+| **2.1.x** | Edge Fence for board perimeters, partial selections and internal cutouts. |
+| **2.0.x** | Migration to the KiCad IPC API, session checks and grouped via placement. |
+| **1.1.0** | Reworked copper placement around joined tracks, arcs, pads and branches. |
+| **1.0.3** | Continuous spacing across connected tracks and arcs. |
 
 ## License
 
-GPL-3.0
+[GNU General Public License v3.0](https://www.gnu.org/licenses/gpl-3.0.html) · [Sergiy Ozymok](https://github.com/ozzysv)
