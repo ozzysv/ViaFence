@@ -154,6 +154,13 @@ Settings are stored in `~/.viafence/` on Linux and macOS, or `%USERPROFILE%\.via
 | **1.1.0** | Reworked copper placement around joined tracks, arcs, pads and branches. |
 | **1.0.3** | Continuous spacing across connected tracks and arcs. |
 
+
+## ☕ Support the project
+
+ViaFence is a free and open-source project. If you find it useful and would like to support continued development, new features and improvements, consider buying me a coffee.
+
+[☕ Buy me a coffee](https://buymeacoffee.com/ozzysv)
+
 ## License
 
 [GNU General Public License v3.0](https://www.gnu.org/licenses/gpl-3.0.html) · [Sergiy Ozymok](https://github.com/ozzysv)
