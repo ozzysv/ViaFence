@@ -163,4 +163,4 @@ ViaFence is a free and open-source project. If you find it useful and would like
 
 ## License
 
-[GNU General Public License v3.0](https://www.gnu.org/licenses/gpl-3.0.html) · [Sergiy Ozymok](https://github.com/ozzysv)
+[GNU General Public License v3.0](https://www.gnu.org/licenses/gpl-3.0.html) 
